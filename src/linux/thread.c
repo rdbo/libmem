@@ -20,9 +20,6 @@
  * along with this program.  If not, see <https://www.gnu.org/licenses/>.
  */
 
-#ifndef _GNU_SOURCE
-#define _GNU_SOURCE 1 /* Required for 'gettid' */
-#endif
 #include <libmem/libmem.h>
 #include "consts.h"
 #include "utils.h"
@@ -31,6 +28,7 @@
 #include <dirent.h>
 #include <limits.h>
 #include <unistd.h>
+#include <syscall.h>
 
 LM_API lm_bool_t LM_CALL
 LM_EnumThreadsEx(const lm_process_t *process,
@@ -78,11 +76,13 @@ LM_GetThread(lm_thread_t *thread_out)
 	 * From: https://www.man7.org/linux/man-pages/man2/gettid.2.html
 	 *
 	 * "In a single-threaded process, the thread ID is equal to the process ID (PID,
-         * as returned by getpid(2)).  In a multithreaded process, all
-         * threads have the same PID, but each one has a unique TID."
+	 * as returned by getpid(2)).  In a multithreaded process, all
+	 * threads have the same PID, but each one has a unique TID."
+	 * However, the gettid() wrapper is only available on glibc 2.30+, so we
+	 * have to manually do the syscall to support a broader glibc range.
 	 */
 
-	thread_out->tid = (lm_tid_t)gettid();
+	thread_out->tid = (lm_tid_t)syscall(SYS_gettid);
 	thread_out->owner_pid = (lm_pid_t)getpid();
 
 	return LM_TRUE;
